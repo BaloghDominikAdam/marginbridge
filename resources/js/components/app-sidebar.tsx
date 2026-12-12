@@ -1,7 +1,13 @@
 import { Link } from '@inertiajs/react';
-import { BookOpen, FolderGit2, LayoutGrid } from 'lucide-react';
+import {
+    AlertTriangle,
+    BarChart3,
+    FileUp,
+    FolderKanban,
+    LayoutGrid,
+    Settings,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
-import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {
@@ -13,38 +19,52 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
+import { useI18n } from '@/i18n/I18nContext';
 import type { NavItem } from '@/types';
 
-const mainNavItems: NavItem[] = [
-    {
-        title: 'Dashboard',
-        href: dashboard(),
-        icon: LayoutGrid,
-    },
-];
-
-const footerNavItems: NavItem[] = [
-    {
-        title: 'Repository',
-        href: 'https://github.com/laravel/react-starter-kit',
-        icon: FolderGit2,
-    },
-    {
-        title: 'Documentation',
-        href: 'https://laravel.com/docs/starter-kits#react',
-        icon: BookOpen,
-    },
-];
-
 export function AppSidebar() {
+    const { t } = useI18n();
+
+    const mainNavItems: NavItem[] = [
+        {
+            title: t.nav.dashboard,
+            href: '/dashboard',
+            icon: LayoutGrid,
+        },
+        {
+            title: t.nav.projects,
+            href: '/projects',
+            icon: FolderKanban,
+        },
+        {
+            title: t.nav.imports,
+            href: '/imports',
+            icon: FileUp,
+        },
+        {
+            title: t.nav.exceptions,
+            href: '/exceptions',
+            icon: AlertTriangle,
+        },
+        {
+            title: t.nav.reports,
+            href: '/reports',
+            icon: BarChart3,
+        },
+        {
+            title: t.nav.settings,
+            href: '/organization-settings',
+            icon: Settings,
+        },
+    ];
+
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href={dashboard()} prefetch>
+                            <Link href="/dashboard" prefetch>
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>
@@ -57,7 +77,6 @@ export function AppSidebar() {
             </SidebarContent>
 
             <SidebarFooter>
-                <NavFooter items={footerNavItems} className="mt-auto" />
                 <NavUser />
             </SidebarFooter>
         </Sidebar>
