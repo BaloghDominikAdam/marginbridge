@@ -11,7 +11,7 @@ import {
 
 export const DEMO_ORGANIZATION = {
     name: 'Kovács Ipari Szerelő és Karbantartó Kft. (DEMO)',
-    baseCurrency: 'EUR' as const,
+    baseCurrency: 'HUF' as const,
     defaultTargetMarginPercent: 18,
     fiscalNote:
         'Operatív projektkontrolling nézet szintetikus demó adatokkal. Nem helyettesíti a hivatalos könyvelési beszámolót.',
@@ -57,11 +57,11 @@ export const DEMO_PROJECTS: DemoProject[] = [
         clientName: 'PannonPack Zrt. (Demo)',
         countryCode: 'HU',
         location: 'Győr, Magyarország',
-        currency: 'EUR',
+        currency: 'HUF',
         startsAt: '2026-08-15',
         endsAt: '2026-11-30',
-        contractValueNet: 54000,
-        budgetCostNet: 41000,
+        contractValueNet: 21600000,
+        budgetCostNet: 16400000,
         targetMarginPercent: 22,
         status: 'Completed',
         lastUpdatedAt: '2026-12-08 14:20',
@@ -165,9 +165,9 @@ export const DEMO_TIME_ENTRIES: DemoTimeEntry[] = [
         hours: 210,
         approvalStatus: 'approved',
         billable: true,
-        clientRateNet: 42,
-        internalCostRate: 21,
-        currency: 'EUR',
+        clientRateNet: 16800,
+        internalCostRate: 8400,
+        currency: 'HUF',
         invoicedLineId: 'inv-203',
         description: 'Főelosztó karbantartás és mérés',
         provenance: {
@@ -241,11 +241,11 @@ export const DEMO_INVOICE_LINES: DemoInvoiceLine[] = [
         dueDate: '2026-12-03',
         counterparty: 'PannonPack Zrt. (Demo)',
         amountType: 'net',
-        netAmount: 54000,
-        grossAmount: 68580,
-        currency: 'EUR',
+        netAmount: 21600000,
+        grossAmount: 27432000,
+        currency: 'HUF',
         paymentStatus: 'paid',
-        paidAmount: 54000,
+        paidAmount: 21600000,
         paidAt: '2026-12-01',
         description: 'Végszámla – teljes kivitelezés',
         provenance: {
@@ -352,9 +352,9 @@ export const DEMO_COST_ENTRIES: DemoCostEntry[] = [
         category: 'material',
         supplierRef: 'SUP-HU-03 (ElectroVill Kft.)',
         amountType: 'net',
-        netAmount: 29800,
-        grossAmount: 37846,
-        currency: 'EUR',
+        netAmount: 11920000,
+        grossAmount: 15138400,
+        currency: 'HUF',
         description: 'Kapcsolószekrények és kábelezési anyagok',
         provenance: {
             importBatchId: 'IMP-2026-012',
@@ -484,8 +484,8 @@ export const DEMO_EXCEPTIONS: DemoException[] = [
         projectCode: 'AT-2026-01',
         ruleKey: 'low_margin',
         severity: 'warning',
-        title: 'Projektárrés a 20%-os célküszöb alatt (jelenleg 7,4%)',
-        reason: 'A számlázott árbevételre (82 500 EUR) vetített ismert költség (79 400 EUR) miatt a fedezet elmarad a tervezett 20%-tól.',
+        title: 'Projektárrés a 20%-os célküszöb alatt (jelenleg 6,8%)',
+        reason: 'A számlázott árbevételre (82 500 EUR) vetített ismert költség (76 880 EUR) miatt a fedezet elmarad a tervezett 20%-tól.',
         estimatedImpactNet: 13400,
         currency: 'EUR',
         status: 'acknowledged',
@@ -584,12 +584,6 @@ export const DEMO_MAPPING_TEMPLATES: MappingTemplate[] = [
     },
 ];
 
-/**
- * Kiszámítja egy projekt összesített pénzügyi mutatóit a szigorú szabályok szerint:
- * - A hiányzó költség / óraráta SOHA nem 0, hanem külön jelölve van.
- * - A becsült számlázatlan órák elkülönülnek a kiállított számláktól.
- * - Ha a bevételi bázis 0 vagy null, az árrés nem számolható (null).
- */
 export function calculateProjectSummary(
     project: DemoProject,
     revenueBaseType: 'invoiced_net' | 'contract_net' = 'invoiced_net',
@@ -692,7 +686,7 @@ export function getPortfolioSummaries(
     return DEMO_PROJECTS.map((project) => calculateProjectSummary(project, revenueBaseType));
 }
 
-export function formatCurrency(amount: number | null, currency: string = 'EUR'): string {
+export function formatCurrency(amount: number | null, currency: string = 'HUF'): string {
     if (amount === null) {
         return 'Hiányzó adat';
     }

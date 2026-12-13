@@ -122,7 +122,6 @@ export default function ProjectDetail({ projectCode }: ProjectDetailProps) {
             <Head title={`${project.code} – ${project.name}`} />
 
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-                {/* Vissza link és fejléc */}
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                     <div className="space-y-1">
                         <Link
@@ -180,7 +179,6 @@ export default function ProjectDetail({ projectCode }: ProjectDetailProps) {
                     </div>
                 </div>
 
-                {/* Adatminőségi figyelmeztetés, ha hiányzik költségráta */}
                 {summary.hasIncompleteCostData && (
                     <div className="flex items-start gap-3 rounded-lg border border-amber-500/50 bg-amber-500/10 p-3.5 text-sm">
                         <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -197,7 +195,6 @@ export default function ProjectDetail({ projectCode }: ProjectDetailProps) {
                     </div>
                 )}
 
-                {/* Tab navigáció */}
                 <div className="flex gap-1 overflow-x-auto border-b pb-px">
                     {tabs.map((tab) => (
                         <button
@@ -220,7 +217,6 @@ export default function ProjectDetail({ projectCode }: ProjectDetailProps) {
                     ))}
                 </div>
 
-                {/* 1. TAB: OVERVIEW */}
                 {activeTab === 'overview' && (
                     <div className="space-y-6">
                         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -308,7 +304,6 @@ export default function ProjectDetail({ projectCode }: ProjectDetailProps) {
                             </Card>
                         </div>
 
-                        {/* Költségbontás kártya */}
                         <Card>
                             <CardHeader>
                                 <CardTitle className="text-base">
@@ -397,7 +392,6 @@ export default function ProjectDetail({ projectCode }: ProjectDetailProps) {
                     </div>
                 )}
 
-                {/* 2. TAB: REVENUE & INVOICES */}
                 {activeTab === 'invoices' && (
                     <Card>
                         <CardHeader>
@@ -493,7 +487,6 @@ export default function ProjectDetail({ projectCode }: ProjectDetailProps) {
                     </Card>
                 )}
 
-                {/* 3. TAB: HOURS & LABOUR */}
                 {activeTab === 'hours' && (
                     <Card>
                         <CardHeader>
@@ -608,7 +601,6 @@ export default function ProjectDetail({ projectCode }: ProjectDetailProps) {
                     </Card>
                 )}
 
-                {/* 4. TAB: COSTS */}
                 {activeTab === 'costs' && (
                     <Card>
                         <CardHeader>
@@ -675,7 +667,6 @@ export default function ProjectDetail({ projectCode }: ProjectDetailProps) {
                     </Card>
                 )}
 
-                {/* 5. TAB: EXCEPTIONS */}
                 {activeTab === 'exceptions' && (
                     <Card>
                         <CardHeader>
@@ -718,7 +709,7 @@ export default function ProjectDetail({ projectCode }: ProjectDetailProps) {
                                                     exc.estimatedImpactNet !== null
                                                         ? formatCurrency(
                                                               exc.estimatedImpactNet,
-                                                              exc.currency ?? 'EUR',
+                                                              exc.currency ?? project.currency,
                                                           )
                                                         : t.common.missingData
                                                 }
@@ -737,7 +728,6 @@ export default function ProjectDetail({ projectCode }: ProjectDetailProps) {
                     </Card>
                 )}
 
-                {/* 6. TAB: IMPORTS / SOURCE RECORDS */}
                 {activeTab === 'sources' && (
                     <Card>
                         <CardHeader>

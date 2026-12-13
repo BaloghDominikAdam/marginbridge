@@ -5,7 +5,7 @@ import { SourceTraceButton } from '@/components/marginbridge/SourceTraceButton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { DEMO_EXCEPTIONS } from '@/data/mockMarginBridgeData';
+import { DEMO_EXCEPTIONS, DEMO_ORGANIZATION } from '@/data/mockMarginBridgeData';
 import { useI18n } from '@/i18n/I18nContext';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
@@ -99,7 +99,6 @@ export default function ExceptionsIndex() {
                     <p className="mt-1 text-sm text-muted-foreground">{t.exceptions.subtitle}</p>
                 </div>
 
-                {/* Szűrők */}
                 <Card>
                     <CardContent className="pt-6">
                         <div className="flex flex-wrap items-center gap-3">
@@ -147,7 +146,6 @@ export default function ExceptionsIndex() {
                     </CardContent>
                 </Card>
 
-                {/* Kivétellista */}
                 <Card>
                     <CardHeader className="pb-3">
                         <CardTitle className="text-base">
@@ -208,7 +206,8 @@ export default function ExceptionsIndex() {
                                                 {exc.estimatedImpactNet !== null
                                                     ? formatCurrency(
                                                           exc.estimatedImpactNet,
-                                                          exc.currency ?? 'EUR',
+                                                          exc.currency ??
+                                                              DEMO_ORGANIZATION.baseCurrency,
                                                       )
                                                     : t.common.missingData}
                                             </span>
@@ -234,7 +233,8 @@ export default function ExceptionsIndex() {
                                             exc.estimatedImpactNet !== null
                                                 ? formatCurrency(
                                                       exc.estimatedImpactNet,
-                                                      exc.currency ?? 'EUR',
+                                                      exc.currency ??
+                                                          DEMO_ORGANIZATION.baseCurrency,
                                                   )
                                                 : t.common.missingData
                                         }

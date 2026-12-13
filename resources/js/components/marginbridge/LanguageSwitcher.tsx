@@ -1,37 +1,56 @@
-import { Globe } from 'lucide-react';
+import { Check, ChevronDown, Globe } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useI18n } from '@/i18n/I18nContext';
 import { SupportedLocale } from '@/i18n/types';
 
-const LOCALE_OPTIONS: { code: SupportedLocale; label: string }[] = [
-    { code: 'hu', label: 'HU' },
-    { code: 'en', label: 'EN' },
-    { code: 'de', label: 'DE' },
+const LOCALE_OPTIONS: { code: SupportedLocale; shortLabel: string; fullName: string }[] = [
+    { code: 'hu', shortLabel: 'HU', fullName: 'Magyar' },
+    { code: 'en', shortLabel: 'EN', fullName: 'English' },
+    { code: 'de', shortLabel: 'DE', fullName: 'Deutsch' },
 ];
 
 export function LanguageSwitcher() {
     const { locale, setLocale } = useI18n();
 
+    const activeOption =
+        LOCALE_OPTIONS.find((opt) => opt.code === locale) ?? LOCALE_OPTIONS[0];
+
     return (
-        <div
-            className="inline-flex items-center gap-1 rounded-lg border bg-muted/60 p-0.5"
-            role="group"
-            aria-label="Language switcher"
-        >
-            <Globe className="ml-1.5 size-3.5 text-muted-foreground" />
-            {LOCALE_OPTIONS.map((opt) => (
-                <button
-                    key={opt.code}
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button
                     type="button"
-                    onClick={() => setLocale(opt.code)}
-                    className={`rounded-md px-2 py-1 text-xs font-semibold transition ${
-                        locale === opt.code
-                            ? 'bg-background text-foreground shadow-xs'
-                            : 'text-muted-foreground hover:text-foreground'
-                    }`}
+                    variant="outline"
+                    size="sm"
+                    className="h-8 gap-1.5 px-2.5 text-xs font-medium"
+                    aria-label="Select language"
                 >
-                    {opt.label}
-                </button>
-            ))}
-        </div>
+                    <Globe className="size-3.5 text-muted-foreground" />
+                    <span>{activeOption.shortLabel}</span>
+                    <ChevronDown className="size-3 text-muted-foreground" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40">
+                {LOCALE_OPTIONS.map((opt) => (
+                    <DropdownMenuItem
+                        key={opt.code}
+                        onClick={() => setLocale(opt.code)}
+                        className="flex cursor-pointer items-center justify-between text-xs"
+                    >
+                        <span>
+                            {opt.fullName}{' '}
+                            <span className="text-muted-foreground">({opt.shortLabel})</span>
+                        </span>
+                        {locale === opt.code && <Check className="size-3.5 text-primary" />}
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }

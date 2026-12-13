@@ -25,6 +25,7 @@ import {
 import { useI18n } from '@/i18n/I18nContext';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
+import type { CurrencyCode } from '@/types/marginbridge';
 
 export default function Dashboard() {
     const { t, formatCurrency, formatNumber, formatPercent } = useI18n();
@@ -40,25 +41,60 @@ export default function Dashboard() {
     const summaries = useMemo(() => getPortfolioSummaries(revenueBase), [revenueBase]);
 
     const metrics = useMemo(() => {
+        const sumByCurrency = (
+            items: { currency: CurrencyCode; amount: number }[],
+        ): Record<CurrencyCode, number> => {
+            return items.reduce(
+                (acc, item) => {
+                    acc[item.currency] = (acc[item.currency] ?? 0) + item.amount;
+                    return acc;
+                },
+                { EUR: 0, HUF: 0 } as Record<CurrencyCode, number>,
+            );
+        };
+
         const activeProjects = summaries.filter((s) => s.project.status === 'Active').length;
-        const totalContractNet = summaries.reduce(
-            (sum, s) => sum + (s.project.contractValueNet ?? 0),
-            0,
+
+        const contractByCurrency = sumByCurrency(
+            summaries.map((s) => ({
+                currency: s.project.currency,
+                amount: s.project.contractValueNet ?? 0,
+            })),
         );
-        const totalInvoicedNet = summaries.reduce((sum, s) => sum + s.invoicedNet, 0);
-        const totalKnownCostNet = summaries.reduce((sum, s) => sum + s.totalKnownCostNet, 0);
-        const hasAnyIncompleteCost = summaries.some((s) => s.hasIncompleteCostData);
-        const lowMarginProjects = summaries.filter((s) => s.isBelowTargetMargin).length;
-        const totalUnbilledEstimatedNet = summaries.reduce(
-            (sum, s) => sum + s.unbilledEstimatedNet,
-            0,
+
+        const invoicedByCurrency = sumByCurrency(
+            summaries.map((s) => ({
+                currency: s.project.currency,
+                amount: s.invoicedNet,
+            })),
         );
-        const totalUnbilledHours = summaries.reduce((sum, s) => sum + s.unbilledApprovedHours, 0);
+
+        const knownCostByCurrency = sumByCurrency(
+            summaries.map((s) => ({
+                currency: s.project.currency,
+                amount: s.totalKnownCostNet,
+            })),
+        );
+
+        const unbilledByCurrency = sumByCurrency(
+            summaries.map((s) => ({
+                currency: s.project.currency,
+                amount: s.unbilledEstimatedNet,
+            })),
+        );
 
         const unassignedCosts = DEMO_COST_ENTRIES.filter((c) => c.projectCode === null);
-        const unassignedCostsCount = unassignedCosts.length;
-        const unassignedCostsNet = unassignedCosts.reduce((sum, c) => sum + (c.netAmount ?? 0), 0);
+        const unassignedByCurrency = sumByCurrency(
+            unassignedCosts.map((c) => ({
+                currency: c.currency,
+                amount: c.netAmount ?? 0,
+            })),
+        );
 
+        const hasAnyIncompleteCost = summaries.some((s) => s.hasIncompleteCostData);
+        const lowMarginProjects = summaries.filter((s) => s.isBelowTargetMargin).length;
+        const totalUnbilledHours = summaries.reduce((sum, s) => sum + s.unbilledApprovedHours, 0);
+        const unassignedCostsCount = unassignedCosts.length;
         const importErrorsCount = DEMO_IMPORT_BATCHES.reduce((sum, b) => sum + b.errorRows, 0);
         const openExceptionsCount = DEMO_EXCEPTIONS.filter(
             (e) => e.status === 'open' || e.status === 'acknowledged',
@@ -66,15 +102,15 @@ export default function Dashboard() {
 
         return {
             activeProjects,
-            totalContractNet,
-            totalInvoicedNet,
-            totalKnownCostNet,
+            contractByCurrency,
+            invoicedByCurrency,
+            knownCostByCurrency,
+            unbilledByCurrency,
+            unassignedByCurrency,
             hasAnyIncompleteCost,
             lowMarginProjects,
-            totalUnbilledEstimatedNet,
             totalUnbilledHours,
             unassignedCostsCount,
-            unassignedCostsNet,
             importErrorsCount,
             openExceptionsCount,
         };
@@ -95,8 +131,7 @@ export default function Dashboard() {
                             <Badge variant="secondary">{t.common.demoBadge}</Badge>
                         </div>
                         <p className="mt-1 text-sm text-muted-foreground">
-                            {DEMO_ORGANIZATION.name} • {t.common.currencyLabel}:{' '}
-                            {DEMO_ORGANIZATION.baseCurrency}
+                            {DEMO_ORGANIZATION.name} • {t.common.currencyLabel}: EUR &amp; HUF
                         </p>
                     </div>
 
@@ -162,11 +197,11 @@ export default function Dashboard() {
                                 <Wallet className="size-4 text-primary" />
                             </CardHeader>
                             <CardContent>
-                                <div className="text-2xl font-bold">
-                                    {formatCurrency(
-                                        metrics.totalContractNet,
-                                        DEMO_ORGANIZATION.baseCurrency,
-                                    )}
+                                <div className="text-xl font-bold">
+                                    {formatCurrency(metrics.contractByCurrency.EUR, 'EUR')}
+                                </div>
+                                <div className="text-sm font-semibold text-muted-foreground">
+                                    + {formatCurrency(metrics.contractByCurrency.HUF, 'HUF')}
                                 </div>
                                 <p className="mt-1 text-xs text-muted-foreground">
                                     {t.dashboard.kpiContractNetSub}
@@ -184,11 +219,11 @@ export default function Dashboard() {
                                 <Receipt className="size-4 text-primary" />
                             </CardHeader>
                             <CardContent>
-                                <div className="text-2xl font-bold">
-                                    {formatCurrency(
-                                        metrics.totalInvoicedNet,
-                                        DEMO_ORGANIZATION.baseCurrency,
-                                    )}
+                                <div className="text-xl font-bold">
+                                    {formatCurrency(metrics.invoicedByCurrency.EUR, 'EUR')}
+                                </div>
+                                <div className="text-sm font-semibold text-muted-foreground">
+                                    + {formatCurrency(metrics.invoicedByCurrency.HUF, 'HUF')}
                                 </div>
                                 <p className="mt-1 text-xs text-muted-foreground">
                                     {t.dashboard.kpiInvoicedNetSub}
@@ -206,11 +241,11 @@ export default function Dashboard() {
                                 <AlertCircle className="size-4 text-amber-500" />
                             </CardHeader>
                             <CardContent>
-                                <div className="text-2xl font-bold">
-                                    {formatCurrency(
-                                        metrics.totalKnownCostNet,
-                                        DEMO_ORGANIZATION.baseCurrency,
-                                    )}
+                                <div className="text-xl font-bold">
+                                    {formatCurrency(metrics.knownCostByCurrency.EUR, 'EUR')}
+                                </div>
+                                <div className="text-sm font-semibold text-muted-foreground">
+                                    + {formatCurrency(metrics.knownCostByCurrency.HUF, 'HUF')}
                                 </div>
                                 <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
                                     {metrics.hasAnyIncompleteCost
@@ -252,12 +287,14 @@ export default function Dashboard() {
                                 <Clock className="size-4 text-destructive" />
                             </CardHeader>
                             <CardContent>
-                                <div className="text-2xl font-bold text-destructive">
-                                    {formatCurrency(
-                                        metrics.totalUnbilledEstimatedNet,
-                                        DEMO_ORGANIZATION.baseCurrency,
-                                    )}
+                                <div className="text-xl font-bold text-destructive">
+                                    {formatCurrency(metrics.unbilledByCurrency.EUR, 'EUR')}
                                 </div>
+                                {metrics.unbilledByCurrency.HUF > 0 && (
+                                    <div className="text-sm font-semibold text-destructive/80">
+                                        + {formatCurrency(metrics.unbilledByCurrency.HUF, 'HUF')}
+                                    </div>
+                                )}
                                 <p className="mt-1 text-xs text-muted-foreground">
                                     {formatNumber(metrics.totalUnbilledHours, 0)}{' '}
                                     {t.dashboard.kpiUnbilledHoursSub}
@@ -278,12 +315,14 @@ export default function Dashboard() {
                                 <AlertTriangle className="size-4 text-destructive" />
                             </CardHeader>
                             <CardContent>
-                                <div className="text-2xl font-bold text-destructive">
-                                    {formatCurrency(
-                                        metrics.unassignedCostsNet,
-                                        DEMO_ORGANIZATION.baseCurrency,
-                                    )}
+                                <div className="text-xl font-bold text-destructive">
+                                    {formatCurrency(metrics.unassignedByCurrency.EUR, 'EUR')}
                                 </div>
+                                {metrics.unassignedByCurrency.HUF > 0 && (
+                                    <div className="text-sm font-semibold text-destructive/80">
+                                        + {formatCurrency(metrics.unassignedByCurrency.HUF, 'HUF')}
+                                    </div>
+                                )}
                                 <p className="mt-1 text-xs text-muted-foreground">
                                     {formatNumber(metrics.unassignedCostsCount, 0)}{' '}
                                     {t.dashboard.kpiUnassignedCostsSub}
