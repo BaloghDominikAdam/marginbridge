@@ -1,21 +1,25 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowLeft,
     CheckCircle2,
     Clock,
     FileText,
+    Pencil,
     Receipt,
+    X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { type FormEvent, useMemo, useState } from 'react';
 import { SourceTraceButton } from '@/components/marginbridge/SourceTraceButton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { useMarginBridgeWorkspace } from '@/hooks/useMarginBridgeWorkspace';
 import { useI18n } from '@/i18n/I18nContext';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
+import type { ProjectStatus } from '@/types/marginbridge';
 
 interface ProjectDetailProps {
     projectCode?: string;
@@ -42,6 +46,7 @@ export default function ProjectDetail({ projectCode }: ProjectDetailProps) {
     }, [projectCode]);
 
     const [revenueBase, setRevenueBase] = useState<'invoiced_net' | 'contract_net'>('invoiced_net');
+    const [editing, setEditing] = useState(false);
 
     const summaries = useMemo(() => getPortfolio(revenueBase), [getPortfolio, revenueBase]);
     const summary = useMemo(
@@ -68,6 +73,20 @@ export default function ProjectDetail({ projectCode }: ProjectDetailProps) {
         [exceptions, project],
     );
 
+    const editForm = useForm<{
+        name: string;
+        client_name: string;
+        status: ProjectStatus;
+        contract_value_net: string;
+        target_margin_percent: string;
+    }>({
+        name: project?.name ?? '',
+        client_name: project?.clientName ?? '',
+        status: project?.status ?? 'Active',
+        contract_value_net: String(project?.contractValueNet ?? 0),
+        target_margin_percent: String(project?.targetMarginPercent ?? 20),
+    });
+
     if (!project || !summary) {
         return (
             <AppLayout breadcrumbs={[{ title: t.nav.projects, href: '/projects' }]}>
@@ -87,6 +106,14 @@ export default function ProjectDetail({ projectCode }: ProjectDetailProps) {
         { title: t.nav.projects, href: '/projects' },
         { title: project.code, href: `/projects/${project.code}` },
     ];
+
+    const handleEditSubmit = (e: FormEvent) => {
+        e.preventDefault();
+        editForm.patch(`/projects/${project.id}`, {
+            preserveScroll: true,
+            onSuccess: () => setEditing(false),
+        });
+    };
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -119,29 +146,61 @@ export default function ProjectDetail({ projectCode }: ProjectDetailProps) {
                         </p>
                     </div>
 
-                    <div className="inline-flex rounded-lg border bg-muted p-1">
-                        <button
+                    <div className="flex flex-wrap items-center gap-2">
+                        <div className="inline-flex rounded-lg border bg-muted p-1">
+                            <button
+                                type="button"
+                                onClick={() => setRevenueBase('invoiced_net')}
+                                className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                                    revenueBase === 'invoiced_net'
+                                        ? 'bg-background text-foreground shadow-xs'
+                                        : 'text-muted-foreground hover:text-foreground'
+                                }`}
+                            >
+                                {t.dashboard.invoicedNetOption}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setRevenueBase('contract_net')}
+                                className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                                    revenueBase === 'contract_net'
+                                        ? 'bg-background text-foreground shadow-xs'
+                                        : 'text-muted-foreground hover:text-foreground'
+                                }`}
+                            >
+                                {t.dashboard.contractNetOption}
+                            </button>
+                        </div>
+
+                        <Button
                             type="button"
-                            onClick={() => setRevenueBase('invoiced_net')}
-                            className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                                revenueBase === 'invoiced_net'
-                                    ? 'bg-background text-foreground shadow-xs'
-                                    : 'text-muted-foreground hover:text-foreground'
-                            }`}
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                if (!editing) {
+                                    editForm.setData({
+                                        name: project.name,
+                                        client_name: project.clientName,
+                                        status: project.status,
+                                        contract_value_net: String(project.contractValueNet ?? 0),
+                                        target_margin_percent: String(project.targetMarginPercent),
+                                    });
+                                }
+                                setEditing((prev) => !prev);
+                            }}
                         >
-                            {t.dashboard.invoicedNetOption}
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setRevenueBase('contract_net')}
-                            className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                                revenueBase === 'contract_net'
-                                    ? 'bg-background text-foreground shadow-xs'
-                                    : 'text-muted-foreground hover:text-foreground'
-                            }`}
-                        >
-                            {t.dashboard.contractNetOption}
-                        </button>
+                            {editing ? (
+                                <>
+                                    <X className="mr-1.5 size-4" />
+                                    {t.common.cancel}
+                                </>
+                            ) : (
+                                <>
+                                    <Pencil className="mr-1.5 size-4" />
+                                    Szerkesztés
+                                </>
+                            )}
+                        </Button>
                     </div>
                 </div>
 
@@ -150,6 +209,92 @@ export default function ProjectDetail({ projectCode }: ProjectDetailProps) {
                         <CheckCircle2 className="size-4 shrink-0" />
                         <span>{flashStatus}</span>
                     </div>
+                )}
+
+                {editing && (
+                    <Card className="border-primary/40">
+                        <CardHeader>
+                            <CardTitle className="text-base">Projekt paraméterek módosítása</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <form
+                                onSubmit={handleEditSubmit}
+                                className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6"
+                            >
+                                <div className="space-y-1.5 lg:col-span-2">
+                                    <label className="text-xs font-medium">Projekt neve *</label>
+                                    <Input
+                                        value={editForm.data.name}
+                                        onChange={(e) => editForm.setData('name', e.target.value)}
+                                        required
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <label className="text-xs font-medium">Megrendelő *</label>
+                                    <Input
+                                        value={editForm.data.client_name}
+                                        onChange={(e) =>
+                                            editForm.setData('client_name', e.target.value)
+                                        }
+                                        required
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <label className="text-xs font-medium">Státusz *</label>
+                                    <select
+                                        value={editForm.data.status}
+                                        onChange={(e) =>
+                                            editForm.setData(
+                                                'status',
+                                                e.target.value as ProjectStatus,
+                                            )
+                                        }
+                                        className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                    >
+                                        <option value="Active">Active</option>
+                                        <option value="Completed">Completed</option>
+                                        <option value="Draft">Draft</option>
+                                        <option value="On hold">On hold</option>
+                                        <option value="Archived">Archived</option>
+                                    </select>
+                                </div>
+                                <div className="space-y-1.5">
+                                    <label className="text-xs font-medium">
+                                        Szerződés ({project.currency})
+                                    </label>
+                                    <Input
+                                        type="number"
+                                        step="0.01"
+                                        value={editForm.data.contract_value_net}
+                                        onChange={(e) =>
+                                            editForm.setData('contract_value_net', e.target.value)
+                                        }
+                                        required
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <label className="text-xs font-medium">Célárrés (%)</label>
+                                    <Input
+                                        type="number"
+                                        step="0.1"
+                                        value={editForm.data.target_margin_percent}
+                                        onChange={(e) =>
+                                            editForm.setData(
+                                                'target_margin_percent',
+                                                e.target.value,
+                                            )
+                                        }
+                                        required
+                                    />
+                                </div>
+                                <div className="flex justify-end sm:col-span-2 lg:col-span-6">
+                                    <Button type="submit" disabled={editForm.processing}>
+                                        {editForm.processing ? 'Mentés...' : t.common.save}
+                                    </Button>
+                                </div>
+                            </form>
+                        </CardContent>
+                    </Card>
                 )}
 
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

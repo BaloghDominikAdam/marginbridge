@@ -8,6 +8,7 @@ import {
     Settings,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
+import { OrganizationSwitcher } from '@/components/marginbridge/OrganizationSwitcher';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {
@@ -63,13 +64,14 @@ export function AppSidebar() {
             <SidebarHeader>
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" asChild>
+                        <SidebarMenuButton asChild size="lg">
                             <Link href="/dashboard" prefetch>
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>
+                <OrganizationSwitcher />
             </SidebarHeader>
 
             <SidebarContent>

@@ -17,7 +17,7 @@ class ProjectController extends Controller
         TenantContext $tenantContext,
         ExceptionDetectionService $exceptionService,
     ): RedirectResponse {
-        $orgId = $tenantContext->id();
+        $orgId = (int) $tenantContext->id();
 
         $validated = $request->validate([
             'code' => [
@@ -36,11 +36,12 @@ class ProjectController extends Controller
             'contract_value_net' => ['nullable', 'numeric', 'min:0'],
             'budget_cost_net' => ['nullable', 'numeric', 'min:0'],
             'target_margin_percent' => ['required', 'numeric', 'min:0', 'max:100'],
-            'status' => ['required', 'string', Rule::in(['Draft', 'Active', 'On hold', 'Completed', 'Archived'])],
+            'status' => ['sometimes', 'string', Rule::in(['Draft', 'Active', 'On hold', 'Completed', 'Archived'])],
         ]);
 
         $project = Project::create([
             ...$validated,
+            'status' => $validated['status'] ?? 'Active',
             'code' => strtoupper(trim($validated['code'])),
             'country_code' => strtoupper(trim($validated['country_code'])),
         ]);
@@ -59,5 +60,50 @@ class ProjectController extends Controller
 
         return redirect()->route('projects.show', ['code' => $project->code])
             ->with('status', 'Projekt sikeresen létrehozva.');
+    }
+
+    public function update(
+        Request $request,
+        Project $project,
+        TenantContext $tenantContext,
+        ExceptionDetectionService $exceptionService,
+    ): RedirectResponse {
+        $orgId = (int) $tenantContext->id();
+        abort_unless((int) $project->organization_id === $orgId, 404);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'client_name' => ['required', 'string', 'max:255'],
+            'country_code' => ['sometimes', 'string', 'size:2'],
+            'status' => ['required', 'string', Rule::in(['Draft', 'Active', 'On hold', 'Completed', 'Archived'])],
+            'contract_value_net' => ['nullable', 'numeric', 'min:0'],
+            'target_margin_percent' => ['required', 'numeric', 'min:0', 'max:100'],
+        ]);
+
+        if (isset($validated['country_code'])) {
+            $validated['country_code'] = strtoupper(trim($validated['country_code']));
+        }
+
+        $project->update($validated);
+
+        AuditLog::create([
+            'organization_id' => $orgId,
+            'user_id' => $request->user()?->id,
+            'action' => 'project.updated',
+            'entity_type' => Project::class,
+            'entity_id' => $project->id,
+            'metadata' => [
+                'code' => $project->code,
+                'status' => $project->status,
+                'contract_value_net' => $project->contract_value_net,
+                'target_margin_percent' => $project->target_margin_percent,
+            ],
+            'ip_address' => $request->ip(),
+        ]);
+
+        $exceptionService->recalculateForCurrentOrganization();
+
+        return redirect()->route('projects.show', ['code' => $project->code])
+            ->with('status', 'Projekt adatai és árrés-paraméterei frissítve.');
     }
 }

@@ -202,10 +202,10 @@ export default function ImportWizard({ stagedBatch = null }: ImportWizardProps) 
                             </div>
 
                             <div className="space-y-1.5">
-                                <label className="text-xs font-medium">CSV fájl kiválasztása *</label>
+                                <label className="text-xs font-medium">CSV vagy Excel (.xlsx) fájl kiválasztása *</label>
                                 <input
                                     type="file"
-                                    accept=".csv,.txt"
+                                    accept=".csv,.txt,.xlsx,.xls"
                                     onChange={(e) =>
                                         stageForm.setData('file', e.target.files?.[0] ?? null)
                                     }

@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { Download, FileBarChart2, Info } from 'lucide-react';
+import { Download, FileBarChart2, Info, Printer } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -72,6 +72,10 @@ export default function ReportsIndex() {
         URL.revokeObjectURL(url);
     };
 
+    const handlePrintPdf = () => {
+        window.print();
+    };
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={t.reports.pageTitle} />
@@ -80,10 +84,12 @@ export default function ReportsIndex() {
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight">{t.reports.heading}</h1>
-                        <p className="mt-1 text-sm text-muted-foreground">{t.reports.subtitle}</p>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            {organization.name} • {t.reports.subtitle}
+                        </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 print:hidden">
                         <div className="inline-flex rounded-lg border bg-muted p-1">
                             <button
                                 type="button"
@@ -112,6 +118,11 @@ export default function ReportsIndex() {
                         <Button type="button" variant="outline" size="sm" onClick={handleExportCsv}>
                             <Download className="mr-1.5 size-4" />
                             CSV export
+                        </Button>
+
+                        <Button type="button" size="sm" onClick={handlePrintPdf}>
+                            <Printer className="mr-1.5 size-4" />
+                            PDF / Nyomtatás
                         </Button>
                     </div>
                 </div>

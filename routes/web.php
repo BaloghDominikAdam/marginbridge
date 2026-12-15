@@ -3,6 +3,7 @@
 use App\Http\Controllers\ExceptionController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\OrganizationSettingsController;
+use App\Http\Controllers\OrganizationWorkspaceController;
 use App\Http\Controllers\ProjectController;
 use App\Models\User;
 use Database\Seeders\MarginBridgeDemoSeeder;
@@ -27,10 +28,15 @@ if (app()->environment('local')) {
 }
 
 Route::middleware(['auth'])->group(function () {
+    Route::inertia('onboarding/organization', 'marginbridge/OrganizationOnboarding')->name('organizations.create');
+    Route::post('organizations', [OrganizationWorkspaceController::class, 'store'])->name('organizations.store');
+    Route::post('organizations/{organization}/switch', [OrganizationWorkspaceController::class, 'switch'])->name('organizations.switch');
+
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
 
     Route::inertia('projects', 'marginbridge/ProjectsIndex')->name('projects.index');
     Route::post('projects', [ProjectController::class, 'store'])->name('projects.store');
+    Route::patch('projects/{project}', [ProjectController::class, 'update'])->name('projects.update');
     Route::get('projects/{code}', function (string $code) {
         return inertia('marginbridge/ProjectDetail', [
             'projectCode' => $code,
