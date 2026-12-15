@@ -1,78 +1,75 @@
-import { Head, Link } from '@inertiajs/react';
-import { CheckCircle2, Download, FileText, Info } from 'lucide-react';
+import { Head } from '@inertiajs/react';
+import { Download, FileBarChart2, Info } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { DEMO_ORGANIZATION, getPortfolioSummaries } from '@/data/mockMarginBridgeData';
+import { useMarginBridgeWorkspace } from '@/hooks/useMarginBridgeWorkspace';
 import { useI18n } from '@/i18n/I18nContext';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
-
-function sanitizeCsvCell(value: string): string {
-    const trimmed = value.replace(/"/g, '""');
-    if (/^[=+\-@\t\r]/.test(trimmed)) {
-        return `"'${trimmed}"`;
-    }
-    return `"${trimmed}"`;
-}
+import type { CurrencyCode } from '@/types/marginbridge';
 
 export default function ReportsIndex() {
-    const { locale, t, formatCurrency, formatNumber, formatPercent } = useI18n();
-    const [exportNotice, setExportNotice] = useState(false);
+    const { t, formatCurrency, formatPercent } = useI18n();
+    const { getPortfolio, organization } = useMarginBridgeWorkspace();
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: t.nav.dashboard, href: '/dashboard' },
         { title: t.nav.reports, href: '/reports' },
     ];
 
-    const summaries = useMemo(() => getPortfolioSummaries('invoiced_net'), []);
+    const [revenueBase, setRevenueBase] = useState<'invoiced_net' | 'contract_net'>('invoiced_net');
+    const summaries = useMemo(() => getPortfolio(revenueBase), [getPortfolio, revenueBase]);
 
-    const handleCsvExport = () => {
-        const separator = locale === 'en' ? ',' : ';';
-        const headers = [
-            t.projects.colCodeProject,
-            t.projectDetail.clientLabel,
-            t.common.currencyLabel,
-            t.dashboard.colContractNet,
-            t.dashboard.colInvoicedNet,
-            t.dashboard.colKnownCost,
-            t.dashboard.kpiUnbilledHours,
-            t.projects.colMargin,
-        ];
-
-        const rows = summaries.map((item) => [
-            `${item.project.code} - ${item.project.name}`,
-            item.project.clientName,
-            item.project.currency,
-            formatCurrency(item.project.contractValueNet, item.project.currency),
-            formatCurrency(item.invoicedNet, item.project.currency),
-            formatCurrency(item.totalKnownCostNet, item.project.currency),
-            formatCurrency(item.unbilledEstimatedNet, item.project.currency),
-            formatPercent(item.marginPercent),
-        ]);
-
-        const csvContent =
-            '\uFEFF' +
-            [headers, ...rows]
-                .map((row) => row.map((cell) => sanitizeCsvCell(cell)).join(separator))
-                .join('\r\n');
-
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `marginbridge_report_${locale}_2026.csv`;
-        link.click();
-        URL.revokeObjectURL(url);
-        setExportNotice(true);
-    };
-
-    const handlePdfDemo = () => {
-        setExportNotice(true);
-        if (typeof window !== 'undefined') {
-            window.print();
+    const currencies = useMemo(() => {
+        const set = new Set<CurrencyCode>();
+        for (const s of summaries) {
+            set.add(s.project.currency);
         }
+        return set.size > 0 ? Array.from(set) : [organization.baseCurrency];
+    }, [summaries, organization.baseCurrency]);
+
+    const handleExportCsv = () => {
+        const header = [
+            'Projekt_Kod',
+            'Projekt_Nev',
+            'Ugyfel',
+            'Deviza',
+            'Bevetel_Alap_Netto',
+            'Ismert_Koltseg_Netto',
+            'Szamlazatlan_Ora_Ertek',
+            'Fedezet_Netto',
+            'Arres_Szazalek',
+            'Cel_Arres_Szazalek',
+            'Hianyos_Koltsegadat',
+        ].join(';');
+
+        const rows = summaries.map((s) =>
+            [
+                s.project.code,
+                `"${s.project.name.replaceAll('"', '""')}"`,
+                `"${s.project.clientName.replaceAll('"', '""')}"`,
+                s.project.currency,
+                s.revenueBaseNet ?? '',
+                s.totalKnownCostNet,
+                s.unbilledEstimatedNet,
+                s.marginNet ?? '',
+                s.marginPercent ?? '',
+                s.project.targetMarginPercent,
+                s.hasIncompleteCostData ? 'IGEN' : 'NEM',
+            ].join(';'),
+        );
+
+        const blob = new Blob(['\uFEFF' + [header, ...rows].join('\n')], {
+            type: 'text/csv;charset=utf-8;',
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `marginbridge_riport_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
     };
 
     return (
@@ -82,112 +79,182 @@ export default function ReportsIndex() {
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
-                        <div className="flex items-center gap-2">
-                            <h1 className="text-2xl font-bold tracking-tight">
-                                {t.reports.heading}
-                            </h1>
-                            <Badge variant="outline" className="uppercase">
-                                {locale}
-                            </Badge>
-                        </div>
+                        <h1 className="text-2xl font-bold tracking-tight">{t.reports.heading}</h1>
                         <p className="mt-1 text-sm text-muted-foreground">{t.reports.subtitle}</p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        <Button type="button" variant="outline" onClick={handleCsvExport}>
-                            <Download className="mr-2 size-4" />
-                            {t.reports.exportCsvBtn}
-                        </Button>
-                        <Button type="button" onClick={handlePdfDemo}>
-                            <FileText className="mr-2 size-4" />
-                            {t.reports.exportPdfBtn}
+                        <div className="inline-flex rounded-lg border bg-muted p-1">
+                            <button
+                                type="button"
+                                onClick={() => setRevenueBase('invoiced_net')}
+                                className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                                    revenueBase === 'invoiced_net'
+                                        ? 'bg-background text-foreground shadow-xs'
+                                        : 'text-muted-foreground hover:text-foreground'
+                                }`}
+                            >
+                                {t.dashboard.invoicedNetOption}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setRevenueBase('contract_net')}
+                                className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                                    revenueBase === 'contract_net'
+                                        ? 'bg-background text-foreground shadow-xs'
+                                        : 'text-muted-foreground hover:text-foreground'
+                                }`}
+                            >
+                                {t.dashboard.contractNetOption}
+                            </button>
+                        </div>
+
+                        <Button type="button" variant="outline" size="sm" onClick={handleExportCsv}>
+                            <Download className="mr-1.5 size-4" />
+                            CSV export
                         </Button>
                     </div>
                 </div>
 
-                {exportNotice && (
-                    <div className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-700 dark:text-emerald-300">
-                        <CheckCircle2 className="size-4 shrink-0" />
-                        <span>{t.reports.exportDemoNotice}</span>
-                    </div>
-                )}
+                <div className="grid gap-4 md:grid-cols-2">
+                    {currencies.map((cur) => {
+                        const curItems = summaries.filter((s) => s.project.currency === cur);
+                        const revTotal = curItems.reduce(
+                            (acc, s) => acc + (s.revenueBaseNet ?? 0),
+                            0,
+                        );
+                        const costTotal = curItems.reduce(
+                            (acc, s) => acc + s.totalKnownCostNet,
+                            0,
+                        );
+                        const marginTotal = revTotal - costTotal;
+                        const marginPct =
+                            revTotal > 0 ? Math.round((marginTotal / revTotal) * 1000) / 10 : null;
+
+                        return (
+                            <Card key={cur}>
+                                <CardHeader className="pb-2">
+                                    <CardTitle className="flex items-center justify-between text-base">
+                                        <span>Deviza összesítő: {cur}</span>
+                                        <Badge variant="outline">{curItems.length} projekt</Badge>
+                                    </CardTitle>
+                                    <CardDescription>
+                                        Kizárólag {cur} devizanemű projektek összesítve
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent className="grid grid-cols-3 gap-2 pt-2 text-sm">
+                                    <div>
+                                        <div className="text-xs text-muted-foreground">
+                                            Bevétel alap
+                                        </div>
+                                        <div className="font-mono font-semibold">
+                                            {formatCurrency(revTotal, cur)}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div className="text-xs text-muted-foreground">
+                                            Ismert költség
+                                        </div>
+                                        <div className="font-mono font-semibold">
+                                            {formatCurrency(costTotal, cur)}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div className="text-xs text-muted-foreground">Fedezet</div>
+                                        <div className="font-mono font-semibold">
+                                            {formatCurrency(marginTotal, cur)}{' '}
+                                            {marginPct !== null && `(${formatPercent(marginPct)})`}
+                                        </div>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        );
+                    })}
+                </div>
 
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-base">
-                            {t.reports.portfolioSummaryTitle} ({DEMO_ORGANIZATION.name})
+                        <CardTitle className="flex items-center gap-2 text-base">
+                            <FileBarChart2 className="size-4 text-primary" />
+                            Projektszintű árrés- és költségkimutatás
                         </CardTitle>
-                        <CardDescription>{t.reports.portfolioSummaryDesc}</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="overflow-x-auto">
                             <table className="w-full text-left text-sm">
                                 <thead>
                                     <tr className="border-b text-xs text-muted-foreground">
-                                        <th className="pb-3 pr-4 font-medium">
-                                            {t.dashboard.colProject}
+                                        <th className="pb-3 pr-4 font-medium">Projekt</th>
+                                        <th className="pb-3 pr-4 text-right font-medium">
+                                            Bevétel alap
                                         </th>
                                         <th className="pb-3 pr-4 text-right font-medium">
-                                            {t.dashboard.colContractNet}
+                                            Bérköltség
                                         </th>
                                         <th className="pb-3 pr-4 text-right font-medium">
-                                            {t.dashboard.colInvoicedNet}
+                                            Alvállalkozó
                                         </th>
                                         <th className="pb-3 pr-4 text-right font-medium">
-                                            {t.dashboard.colKnownCost}
+                                            Egyéb költség
                                         </th>
                                         <th className="pb-3 pr-4 text-right font-medium">
-                                            {t.dashboard.kpiUnbilledHours}
+                                            Fedezet
                                         </th>
-                                        <th className="pb-3 text-right font-medium">
-                                            {t.projects.colMargin}
-                                        </th>
+                                        <th className="pb-3 text-right font-medium">Árrés %</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y">
-                                    {summaries.map((item) => (
-                                        <tr key={item.project.id}>
-                                            <td className="py-3.5 pr-4">
-                                                <Link
-                                                    href={`/projects/${item.project.code}`}
-                                                    className="font-mono text-xs font-semibold text-primary hover:underline"
-                                                >
-                                                    {item.project.code}
-                                                </Link>
-                                                <div className="font-medium">{item.project.name}</div>
-                                                <div className="text-xs text-muted-foreground">
-                                                    {item.project.clientName}
+                                    {summaries.map((s) => (
+                                        <tr key={s.project.id} className="hover:bg-muted/40">
+                                            <td className="py-3 pr-4">
+                                                <div className="font-mono text-xs font-semibold">
+                                                    {s.project.code}
                                                 </div>
+                                                <div className="font-medium">{s.project.name}</div>
                                             </td>
-                                            <td className="py-3.5 pr-4 text-right font-mono">
+                                            <td className="py-3 pr-4 text-right font-mono">
                                                 {formatCurrency(
-                                                    item.project.contractValueNet,
-                                                    item.project.currency,
+                                                    s.revenueBaseNet,
+                                                    s.project.currency,
                                                 )}
                                             </td>
-                                            <td className="py-3.5 pr-4 text-right font-mono">
+                                            <td className="py-3 pr-4 text-right font-mono">
                                                 {formatCurrency(
-                                                    item.invoicedNet,
-                                                    item.project.currency,
+                                                    s.knownLabourCostNet,
+                                                    s.project.currency,
                                                 )}
                                             </td>
-                                            <td className="py-3.5 pr-4 text-right font-mono">
+                                            <td className="py-3 pr-4 text-right font-mono">
                                                 {formatCurrency(
-                                                    item.totalKnownCostNet,
-                                                    item.project.currency,
+                                                    s.subcontractorCostNet,
+                                                    s.project.currency,
                                                 )}
                                             </td>
-                                            <td className="py-3.5 pr-4 text-right font-mono text-amber-600 dark:text-amber-400">
+                                            <td className="py-3 pr-4 text-right font-mono">
                                                 {formatCurrency(
-                                                    item.unbilledEstimatedNet,
-                                                    item.project.currency,
-                                                )}{' '}
-                                                <span className="text-[11px] text-muted-foreground">
-                                                    ({formatNumber(item.unbilledApprovedHours, 0)}h)
-                                                </span>
+                                                    s.otherDirectCostNet,
+                                                    s.project.currency,
+                                                )}
                                             </td>
-                                            <td className="py-3.5 text-right font-mono font-semibold">
-                                                {formatPercent(item.marginPercent)}
+                                            <td className="py-3 pr-4 text-right font-mono font-semibold">
+                                                {formatCurrency(s.marginNet, s.project.currency)}
+                                            </td>
+                                            <td className="py-3 text-right">
+                                                {s.marginPercent !== null ? (
+                                                    <Badge
+                                                        variant={
+                                                            s.isBelowTargetMargin
+                                                                ? 'destructive'
+                                                                : 'default'
+                                                        }
+                                                    >
+                                                        {formatPercent(s.marginPercent)}
+                                                    </Badge>
+                                                ) : (
+                                                    <span className="text-xs text-muted-foreground">
+                                                        {t.common.missingData}
+                                                    </span>
+                                                )}
                                             </td>
                                         </tr>
                                     ))}
@@ -197,14 +264,9 @@ export default function ReportsIndex() {
                     </CardContent>
                 </Card>
 
-                <div className="flex items-start gap-2 rounded-lg border bg-muted/30 p-3.5 text-xs text-muted-foreground">
-                    <Info className="mt-0.5 size-4 shrink-0 text-primary" />
-                    <div>
-                        <div className="font-semibold text-foreground">
-                            {t.reports.accountingDisclaimerTitle}
-                        </div>
-                        <p className="mt-0.5">{t.reports.accountingDisclaimerBody}</p>
-                    </div>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Info className="size-3.5 text-primary" />
+                    <span>{t.dashboard.fiscalDisclaimer}</span>
                 </div>
             </div>
         </AppLayout>

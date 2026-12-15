@@ -7,14 +7,20 @@ use App\Models\CostEntry;
 use App\Models\Project;
 use App\Models\ProjectException;
 use App\Services\ExceptionDetectionService;
+use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class ExceptionController extends Controller
 {
-    public function updateStatus(Request $request, ProjectException $exception): RedirectResponse
-    {
+    public function updateStatus(
+        Request $request,
+        ProjectException $exception,
+        TenantContext $tenantContext,
+    ): RedirectResponse {
+        abort_unless((int) $exception->organization_id === (int) $tenantContext->id(), 404);
+
         $validated = $request->validate([
             'status' => ['required', 'string', Rule::in(['open', 'acknowledged', 'resolved', 'ignored'])],
         ]);
@@ -41,18 +47,27 @@ class ExceptionController extends Controller
     public function assignOrphanCost(
         Request $request,
         CostEntry $costEntry,
+        TenantContext $tenantContext,
         ExceptionDetectionService $exceptionService,
     ): RedirectResponse {
+        $orgId = (int) $tenantContext->id();
+        abort_unless((int) $costEntry->organization_id === $orgId, 404);
+
         $validated = $request->validate([
-            'project_id' => ['required', 'integer', 'exists:projects,id'],
+            'project_id' => [
+                'required',
+                'integer',
+                Rule::exists('projects', 'id')->where('organization_id', $orgId),
+            ],
         ]);
 
-        $project = Project::findOrFail($validated['project_id']);
+        $project = Project::where('organization_id', $orgId)->findOrFail($validated['project_id']);
         $costEntry->update([
             'project_id' => $project->id,
         ]);
 
-        ProjectException::where('rule_key', 'unassigned_cost')
+        ProjectException::where('organization_id', $orgId)
+            ->where('rule_key', 'unassigned_cost')
             ->where('external_reference', $costEntry->external_reference)
             ->update([
                 'status' => 'resolved',

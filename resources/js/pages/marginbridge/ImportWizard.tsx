@@ -1,386 +1,349 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowLeft,
-    ArrowRight,
     CheckCircle2,
+    Download,
     FileSpreadsheet,
+    UploadCloud,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { type FormEvent, useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { DEMO_MAPPING_TEMPLATES } from '@/data/mockMarginBridgeData';
+import { useMarginBridgeWorkspace } from '@/hooks/useMarginBridgeWorkspace';
 import { useI18n } from '@/i18n/I18nContext';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
-import type { DemoImportBatch } from '@/types/marginbridge';
 
-type WizardImportType = DemoImportBatch['importType'];
+interface StagedBatchRow {
+    id: string;
+    rowNumber: number;
+    status: 'valid' | 'warning' | 'error' | 'duplicate_suspect' | string;
+    rawPayload: Record<string, string | null>;
+    normalizedPayload: Record<string, unknown> | null;
+    issues: string[];
+}
 
-const SAMPLE_FILES: Record<
-    WizardImportType,
-    { fileName: string; totalRows: number; warnings: number; duplicates: number }
-> = {
-    timesheets: {
-        fileName: 'timesheets_2026_05_sample.csv',
-        totalRows: 48,
-        warnings: 1,
-        duplicates: 1,
-    },
-    invoices: {
-        fileName: 'outgoing_invoices_2026_05_sample.xlsx',
-        totalRows: 14,
-        warnings: 0,
-        duplicates: 0,
-    },
-    costs: {
-        fileName: 'project_costs_2026_05_sample.csv',
-        totalRows: 22,
-        warnings: 1,
-        duplicates: 0,
-    },
+interface StagedBatch {
+    id: string;
+    batchCode: string;
+    importType: 'timesheets' | 'invoices' | 'costs';
+    originalFilename: string;
+    mappingTemplateName: string;
+    totalRows: number;
+    importedRows: number;
+    errorRows: number;
+    duplicateSuspects: number;
+    rows: StagedBatchRow[];
+}
+
+interface ImportWizardProps {
+    stagedBatch?: StagedBatch | null;
+}
+
+const SAMPLE_CSV_CONTENT: Record<'timesheets' | 'invoices' | 'costs', string> = {
+    timesheets: [
+        'Projekt_ID;Datum;Dolgozo_Kod;Jovahagyott_Ora;Statusz;Szamlazhato;Ugyfel_Oradij_Netto;Belso_Orakoltseg;Deviza;Sor_ID',
+        'AT-2026-01;2026-12-12;WRK-104;40;approved;1;55;30;EUR;TS-9001',
+        'DE-2026-04;2026-12-12;WRK-112;32;approved;1;58;;EUR;TS-9002',
+    ].join('\n'),
+    invoices: [
+        'Szamlaszam;Irany;Projekt_Hivatkozas;Kelt;Fizetesi_Hatarido;Partner_Nev;Netto_Osszeg;Brutto_Osszeg;Penznem;Fizetesi_Statusz;Kifizetett_Osszeg;Kifizetes_Datuma;Tetel_ID',
+        'INV-2026-0499;outgoing;AT-2026-01;2026-12-12;2027-01-11;AlpenBau Logistik GmbH;18500;18500;EUR;unpaid;0;;SZLA-499',
+    ].join('\n'),
+    costs: [
+        'Munkaszam;Teljesites_Datum;Koltsegnem;Szallito_Kod;Megjegyzes;Netto_Ertek;Deviza;Bizonylat_Sor',
+        'AT-2026-01;2026-12-11;equipment;SUP-AT-22;Darubérlés kiegészítés;2400;EUR;COST-801',
+        'ISMERETLEN-77;2026-12-12;travel;SUP-EU-11;Üzemanyag elszámolás;680;EUR;COST-802',
+    ].join('\n'),
 };
 
-export default function ImportWizard() {
+export default function ImportWizard({ stagedBatch = null }: ImportWizardProps) {
     const { t, formatNumber } = useI18n();
-    const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-    const [selectedType, setSelectedType] = useState<WizardImportType>('timesheets');
-    const [isConfirmed, setIsConfirmed] = useState(false);
+    const { mappingTemplates } = useMarginBridgeWorkspace();
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: t.nav.dashboard, href: '/dashboard' },
         { title: t.nav.imports, href: '/imports' },
-        { title: t.imports.wizardHeading, href: '/imports/wizard' },
+        { title: t.imports.startWizardBtn, href: '/imports/wizard' },
     ];
 
-    const activeTemplate = useMemo(
-        () =>
-            DEMO_MAPPING_TEMPLATES.find((tpl) => tpl.importType === selectedType) ??
-            DEMO_MAPPING_TEMPLATES[0],
-        [selectedType],
+    const [skipDuplicates, setSkipDuplicates] = useState(true);
+    const [committing, setCommitting] = useState(false);
+
+    const stageForm = useForm<{
+        import_type: 'timesheets' | 'invoices' | 'costs';
+        mapping_template_id: string;
+        file: File | null;
+    }>({
+        import_type: 'timesheets',
+        mapping_template_id: '',
+        file: null,
+    });
+
+    const filteredTemplates = useMemo(
+        () => mappingTemplates.filter((tpl) => tpl.importType === stageForm.data.import_type),
+        [mappingTemplates, stageForm.data.import_type],
     );
 
-    const sampleMeta = SAMPLE_FILES[selectedType];
+    const handleDownloadSample = () => {
+        const content = SAMPLE_CSV_CONTENT[stageForm.data.import_type];
+        const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `minta_${stageForm.data.import_type}.csv`;
+        link.click();
+        URL.revokeObjectURL(url);
+    };
 
-    const steps = [
-        { num: 1 as const, label: t.imports.step1Title },
-        { num: 2 as const, label: t.imports.step2Title },
-        { num: 3 as const, label: t.imports.step3Title },
-        { num: 4 as const, label: t.imports.step4Title },
-    ];
+    const handleStageSubmit = (e: FormEvent) => {
+        e.preventDefault();
+        stageForm.post('/imports/stage', {
+            forceFormData: true,
+            preserveScroll: true,
+        });
+    };
 
-    const handleTypeChange = (nextType: WizardImportType) => {
-        setSelectedType(nextType);
-        setIsConfirmed(false);
+    const handleCommit = () => {
+        if (!stagedBatch) return;
+        setCommitting(true);
+        router.post(
+            `/imports/${stagedBatch.id}/commit`,
+            { skip_duplicates: skipDuplicates },
+            {
+                onFinish: () => setCommitting(false),
+            },
+        );
     };
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={t.imports.wizardPageTitle} />
+            <Head title={t.imports.startWizardBtn} />
 
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-                <div>
-                    <Link
-                        href="/imports"
-                        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-                    >
-                        <ArrowLeft className="size-3.5" />
-                        {t.imports.backToImportsBtn}
-                    </Link>
-                    <h1 className="mt-2 text-2xl font-bold tracking-tight">
-                        {t.imports.wizardHeading}
-                    </h1>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                        {t.imports.wizardSubtitle}
-                    </p>
-                </div>
-
-                {/* Lépésjelző sáv */}
-                <div className="grid gap-2 sm:grid-cols-4">
-                    {steps.map((s) => (
-                        <button
-                            key={s.num}
-                            type="button"
-                            onClick={() => setStep(s.num)}
-                            className={`rounded-lg border p-3 text-left text-xs font-medium transition ${
-                                step === s.num
-                                    ? 'border-primary bg-primary/10 text-primary'
-                                    : step > s.num
-                                      ? 'border-emerald-500/40 bg-emerald-500/5 text-foreground'
-                                      : 'bg-card text-muted-foreground'
-                            }`}
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                    <div>
+                        <Link
+                            href="/imports"
+                            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                         >
-                            {s.label}
-                        </button>
-                    ))}
+                            <ArrowLeft className="size-3.5" />
+                            Vissza az importokhoz
+                        </Link>
+                        <h1 className="mt-1 text-2xl font-bold tracking-tight">
+                            {t.imports.startWizardBtn}
+                        </h1>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Kétlépéses CSV/XLSX adatbetöltés előzetes validálással és
+                            duplikáció-szűréssel
+                        </p>
+                    </div>
+
+                    <Button type="button" variant="outline" size="sm" onClick={handleDownloadSample}>
+                        <Download className="mr-1.5 size-4" />
+                        Minta CSV letöltése ({stageForm.data.import_type})
+                    </Button>
                 </div>
 
-                {/* 1. LÉPÉS: Kategória és mintafájl */}
-                {step === 1 && (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-base">{t.imports.step1Title}</CardTitle>
-                            <CardDescription>{t.common.demoBadge}</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-5">
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">
-                                    {t.imports.selectCategoryLabel}
-                                </label>
-                                <div className="grid gap-3 sm:grid-cols-3">
-                                    {(
-                                        [
-                                            {
-                                                key: 'timesheets',
-                                                label: t.imports.typeTimesheets,
-                                            },
-                                            {
-                                                key: 'invoices',
-                                                label: t.imports.typeInvoices,
-                                            },
-                                            {
-                                                key: 'costs',
-                                                label: t.imports.typeCosts,
-                                            },
-                                        ] as const
-                                    ).map((cat) => (
-                                        <button
-                                            key={cat.key}
-                                            type="button"
-                                            onClick={() => handleTypeChange(cat.key)}
-                                            className={`flex items-center justify-between rounded-lg border p-4 text-left text-sm font-medium transition ${
-                                                selectedType === cat.key
-                                                    ? 'border-primary bg-primary/10 text-primary'
-                                                    : 'hover:bg-muted/40'
-                                            }`}
-                                        >
-                                            <span>{cat.label}</span>
-                                            <Badge variant="outline" className="font-mono text-xs">
-                                                CSV/XLSX
-                                            </Badge>
-                                        </button>
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-base">
+                            <UploadCloud className="size-4 text-primary" />
+                            1. lépés – CSV fájl feltöltése és előzetes validálása
+                        </CardTitle>
+                        <CardDescription>
+                            A feltöltött fájl először elemzésre kerül (staging); semmi nem íródik a
+                            pénzügyi táblákba a jóváhagyásod előtt.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <form onSubmit={handleStageSubmit} className="grid gap-4 md:grid-cols-3">
+                            <div className="space-y-1.5">
+                                <label className="text-xs font-medium">Adattípus *</label>
+                                <select
+                                    value={stageForm.data.import_type}
+                                    onChange={(e) => {
+                                        const nextType = e.target.value as
+                                            | 'timesheets'
+                                            | 'invoices'
+                                            | 'costs';
+                                        stageForm.setData({
+                                            ...stageForm.data,
+                                            import_type: nextType,
+                                            mapping_template_id: '',
+                                        });
+                                    }}
+                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                >
+                                    <option value="timesheets">Munkaidő export (timesheets)</option>
+                                    <option value="invoices">Számlasorok (invoices)</option>
+                                    <option value="costs">Projektköltségek (costs)</option>
+                                </select>
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <label className="text-xs font-medium">Oszlopleképezési sablon</label>
+                                <select
+                                    value={stageForm.data.mapping_template_id}
+                                    onChange={(e) =>
+                                        stageForm.setData('mapping_template_id', e.target.value)
+                                    }
+                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                >
+                                    <option value="">Automatikus / mentett sablon választása...</option>
+                                    {filteredTemplates.map((tpl) => (
+                                        <option key={tpl.id} value={tpl.id}>
+                                            {tpl.name}
+                                        </option>
                                     ))}
-                                </div>
+                                </select>
                             </div>
 
-                            <div className="grid gap-4 rounded-lg border bg-muted/30 p-4 sm:grid-cols-2">
-                                <div>
-                                    <div className="text-xs text-muted-foreground">
-                                        {t.imports.selectSampleFileLabel}
-                                    </div>
-                                    <div className="mt-1 flex items-center gap-2 font-mono text-sm font-medium">
-                                        <FileSpreadsheet className="size-4 text-primary" />
-                                        {sampleMeta.fileName} (
-                                        {formatNumber(sampleMeta.totalRows, 0)}{' '}
-                                        {t.common.rowsCount})
-                                    </div>
-                                </div>
-                                <div>
-                                    <div className="text-xs text-muted-foreground">
-                                        {t.imports.selectTemplateLabel}
-                                    </div>
-                                    <div className="mt-1 text-sm font-medium">
-                                        {activeTemplate.name}
-                                    </div>
-                                </div>
+                            <div className="space-y-1.5">
+                                <label className="text-xs font-medium">CSV fájl kiválasztása *</label>
+                                <input
+                                    type="file"
+                                    accept=".csv,.txt"
+                                    onChange={(e) =>
+                                        stageForm.setData('file', e.target.files?.[0] ?? null)
+                                    }
+                                    required
+                                    className="block h-9 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs file:mr-3 file:rounded file:border-0 file:bg-primary/10 file:px-2 file:py-0.5 file:text-xs file:font-medium file:text-primary"
+                                />
+                                {stageForm.errors.file && (
+                                    <p className="text-xs text-destructive">
+                                        {stageForm.errors.file}
+                                    </p>
+                                )}
                             </div>
-                        </CardContent>
-                    </Card>
-                )}
 
-                {/* 2. LÉPÉS: Oszlopleképezés */}
-                {step === 2 && (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-base">
-                                {t.imports.mappingPreviewTitle}
-                            </CardTitle>
-                            <CardDescription>
-                                {activeTemplate.name} ({activeTemplate.sourceSystemHint})
-                            </CardDescription>
+                            <div className="flex justify-end md:col-span-3">
+                                <Button
+                                    type="submit"
+                                    disabled={stageForm.processing || !stageForm.data.file}
+                                >
+                                    <FileSpreadsheet className="mr-1.5 size-4" />
+                                    {stageForm.processing
+                                        ? 'Elemzés folyamatban...'
+                                        : 'Fájl elemzése és előnézet'}
+                                </Button>
+                            </div>
+                        </form>
+                    </CardContent>
+                </Card>
+
+                {stagedBatch && (
+                    <Card className="border-primary/40">
+                        <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <Badge variant="outline" className="font-mono">
+                                        {stagedBatch.batchCode}
+                                    </Badge>
+                                    <CardTitle className="text-base">
+                                        2. lépés – Soronkénti előnézet és jóváhagyás (
+                                        {stagedBatch.originalFilename})
+                                    </CardTitle>
+                                </div>
+                                <CardDescription className="mt-1">
+                                    Összesen {formatNumber(stagedBatch.totalRows, 0)} sor •{' '}
+                                    {formatNumber(stagedBatch.importedRows, 0)} érvényes •{' '}
+                                    {formatNumber(stagedBatch.errorRows, 0)} hibás •{' '}
+                                    {formatNumber(stagedBatch.duplicateSuspects, 0)} duplikáció-gyanús
+                                </CardDescription>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-3">
+                                <label className="inline-flex items-center gap-2 text-xs">
+                                    <input
+                                        type="checkbox"
+                                        checked={skipDuplicates}
+                                        onChange={(e) => setSkipDuplicates(e.target.checked)}
+                                    />
+                                    <span>Duplikáció-gyanús sorok kihagyása</span>
+                                </label>
+
+                                <Button
+                                    type="button"
+                                    onClick={handleCommit}
+                                    disabled={committing || stagedBatch.importedRows === 0}
+                                >
+                                    <CheckCircle2 className="mr-1.5 size-4" />
+                                    {committing
+                                        ? 'Rögzítés...'
+                                        : 'Import jóváhagyása és mentése'}
+                                </Button>
+                            </div>
                         </CardHeader>
                         <CardContent>
                             <div className="overflow-x-auto">
-                                <table className="w-full text-left text-sm">
+                                <table className="w-full text-left text-xs">
                                     <thead>
-                                        <tr className="border-b text-xs text-muted-foreground">
-                                            <th className="pb-3 pr-4 font-medium">
-                                                {t.imports.sourceColumnHeader}
+                                        <tr className="border-b text-muted-foreground">
+                                            <th className="pb-2.5 pr-3 font-medium">Sor #</th>
+                                            <th className="pb-2.5 pr-3 font-medium">Állapot</th>
+                                            <th className="pb-2.5 pr-3 font-medium">
+                                                Nyers adatok (CSV)
                                             </th>
-                                            <th className="pb-3 font-medium">
-                                                {t.imports.targetFieldHeader}
+                                            <th className="pb-2.5 font-medium">
+                                                Validációs megjegyzések
                                             </th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y">
-                                        {Object.entries(activeTemplate.columnMap).map(
-                                            ([sourceCol, targetField]) => (
-                                                <tr key={sourceCol}>
-                                                    <td className="py-3 pr-4 font-mono text-xs font-medium">
-                                                        {sourceCol}
-                                                    </td>
-                                                    <td className="py-3">
-                                                        <Badge
-                                                            variant="secondary"
-                                                            className="font-mono text-xs"
-                                                        >
-                                                            {targetField}
-                                                        </Badge>
-                                                    </td>
-                                                </tr>
-                                            ),
-                                        )}
+                                        {stagedBatch.rows.map((row) => (
+                                            <tr key={row.id} className="hover:bg-muted/40">
+                                                <td className="py-2.5 pr-3 font-mono font-semibold">
+                                                    #{row.rowNumber}
+                                                </td>
+                                                <td className="py-2.5 pr-3">
+                                                    <Badge
+                                                        variant={
+                                                            row.status === 'valid'
+                                                                ? 'default'
+                                                                : row.status === 'error'
+                                                                  ? 'destructive'
+                                                                  : 'secondary'
+                                                        }
+                                                    >
+                                                        {row.status}
+                                                    </Badge>
+                                                </td>
+                                                <td className="py-2.5 pr-3 font-mono">
+                                                    {Object.entries(row.rawPayload)
+                                                        .slice(0, 6)
+                                                        .map(([k, v]) => `${k}: ${v ?? 'NULL'}`)
+                                                        .join(' | ')}
+                                                </td>
+                                                <td className="py-2.5">
+                                                    {row.issues.length === 0 ? (
+                                                        <span className="text-emerald-600 dark:text-emerald-400">
+                                                            OK
+                                                        </span>
+                                                    ) : (
+                                                        <div className="space-y-0.5 text-amber-700 dark:text-amber-300">
+                                                            {row.issues.map((issue, idx) => (
+                                                                <div
+                                                                    key={idx}
+                                                                    className="flex items-center gap-1"
+                                                                >
+                                                                    <AlertTriangle className="size-3 shrink-0" />
+                                                                    <span>{issue}</span>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        ))}
                                     </tbody>
                                 </table>
                             </div>
                         </CardContent>
                     </Card>
                 )}
-
-                {/* 3. LÉPÉS: Validáció és duplikáció-ellenőrzés */}
-                {step === 3 && (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-base">
-                                {t.imports.validationSummaryTitle}
-                            </CardTitle>
-                            <CardDescription>{sampleMeta.fileName}</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            <div className="grid gap-4 sm:grid-cols-3">
-                                <div className="rounded-lg border p-4">
-                                    <div className="text-xs text-muted-foreground">
-                                        {t.imports.validRowsLabel}
-                                    </div>
-                                    <div className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-                                        {formatNumber(
-                                            sampleMeta.totalRows -
-                                                sampleMeta.warnings -
-                                                sampleMeta.duplicates,
-                                            0,
-                                        )}
-                                    </div>
-                                </div>
-                                <div className="rounded-lg border p-4">
-                                    <div className="text-xs text-muted-foreground">
-                                        {t.imports.warningRowsLabel}
-                                    </div>
-                                    <div className="mt-1 text-2xl font-bold text-amber-600 dark:text-amber-400">
-                                        {formatNumber(sampleMeta.warnings, 0)}
-                                    </div>
-                                </div>
-                                <div className="rounded-lg border p-4">
-                                    <div className="text-xs text-muted-foreground">
-                                        {t.imports.duplicateSuspectsLabel}
-                                    </div>
-                                    <div className="mt-1 text-2xl font-bold text-destructive">
-                                        {formatNumber(sampleMeta.duplicates, 0)}
-                                    </div>
-                                </div>
-                            </div>
-
-                            {(sampleMeta.warnings > 0 || sampleMeta.duplicates > 0) && (
-                                <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-xs">
-                                    <div className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-300">
-                                        <AlertTriangle className="size-4" />
-                                        {t.imports.sampleIssuesTitle}
-                                    </div>
-                                    <ul className="mt-2 list-disc space-y-1 pl-5 font-mono text-muted-foreground">
-                                        {selectedType === 'timesheets' && (
-                                            <>
-                                                <li>
-                                                    Row #21: WRK-04 (DE-2026-04) – missing
-                                                    internal_cost_rate (kept as NULL, not 0)
-                                                </li>
-                                                <li>
-                                                    Row #44: WRK-02 (AT-2026-01, 2026-04-18, 8.0h)
-                                                    – duplicate key detected
-                                                </li>
-                                            </>
-                                        )}
-                                        {selectedType === 'costs' && (
-                                            <li>
-                                                Row #14: PRJ-999 – unknown project_code (routed to
-                                                unassigned_cost exception queue)
-                                            </li>
-                                        )}
-                                    </ul>
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
-                )}
-
-                {/* 4. LÉPÉS: Jóváhagyás */}
-                {step === 4 && (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-base">{t.imports.step4Title}</CardTitle>
-                            <CardDescription>{sampleMeta.fileName}</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            {isConfirmed ? (
-                                <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-4">
-                                    <div className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-300">
-                                        <CheckCircle2 className="size-5" />
-                                        {t.imports.importSuccessTitle}
-                                    </div>
-                                    <p className="mt-1 text-xs text-muted-foreground">
-                                        {t.imports.importSuccessDesc}
-                                    </p>
-                                    <div className="mt-4">
-                                        <Button asChild size="sm">
-                                            <Link href="/imports">
-                                                {t.imports.backToImportsBtn}
-                                            </Link>
-                                        </Button>
-                                    </div>
-                                </div>
-                            ) : (
-                                <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-muted/30 p-4">
-                                    <div className="text-sm">
-                                        <span className="font-mono font-semibold">
-                                            {sampleMeta.fileName}
-                                        </span>{' '}
-                                        ({formatNumber(sampleMeta.totalRows, 0)}{' '}
-                                        {t.common.rowsCount})
-                                    </div>
-                                    <Button type="button" onClick={() => setIsConfirmed(true)}>
-                                        {t.imports.confirmImportBtn}
-                                    </Button>
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
-                )}
-
-                {/* Lépésváltó gombok */}
-                <div className="flex items-center justify-between">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        disabled={step === 1}
-                        onClick={() =>
-                            setStep((prev) => (prev > 1 ? ((prev - 1) as 1 | 2 | 3 | 4) : prev))
-                        }
-                    >
-                        <ArrowLeft className="mr-2 size-4" />
-                        {t.imports.prevStepBtn}
-                    </Button>
-
-                    {step < 4 && (
-                        <Button
-                            type="button"
-                            onClick={() =>
-                                setStep((prev) => (prev < 4 ? ((prev + 1) as 1 | 2 | 3 | 4) : prev))
-                            }
-                        >
-                            {t.imports.nextStepBtn}
-                            <ArrowRight className="ml-2 size-4" />
-                        </Button>
-                    )}
-                </div>
             </div>
         </AppLayout>
     );

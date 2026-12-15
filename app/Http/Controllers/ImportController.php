@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ImportBatch;
 use App\Models\MappingTemplate;
 use App\Services\CsvImportService;
+use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -13,17 +14,26 @@ use Inertia\Response;
 
 class ImportController extends Controller
 {
-    public function stage(Request $request, CsvImportService $csvImportService): Response
-    {
+    public function stage(
+        Request $request,
+        CsvImportService $csvImportService,
+        TenantContext $tenantContext,
+    ): Response {
+        $orgId = (int) $tenantContext->id();
+
         $validated = $request->validate([
             'import_type' => ['required', 'string', Rule::in(['timesheets', 'invoices', 'costs'])],
-            'mapping_template_id' => ['nullable', 'integer', 'exists:mapping_templates,id'],
+            'mapping_template_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('mapping_templates', 'id')->where('organization_id', $orgId),
+            ],
             'file' => ['required', 'file', 'mimes:csv,txt', 'max:10240'],
             'column_map' => ['nullable', 'array'],
         ]);
 
         $template = isset($validated['mapping_template_id'])
-            ? MappingTemplate::find($validated['mapping_template_id'])
+            ? MappingTemplate::where('organization_id', $orgId)->find($validated['mapping_template_id'])
             : null;
 
         $batch = $csvImportService->stageCsvUpload(
@@ -57,8 +67,14 @@ class ImportController extends Controller
         ]);
     }
 
-    public function commit(Request $request, ImportBatch $batch, CsvImportService $csvImportService): RedirectResponse
-    {
+    public function commit(
+        Request $request,
+        ImportBatch $batch,
+        CsvImportService $csvImportService,
+        TenantContext $tenantContext,
+    ): RedirectResponse {
+        abort_unless((int) $batch->organization_id === (int) $tenantContext->id(), 404);
+
         $skipDuplicates = $request->boolean('skip_duplicates', true);
 
         $committed = $csvImportService->commitBatch(
