@@ -1,0 +1,76 @@
+<?php
+
+return [
+    'trial_days' => 14,
+
+    'plans' => [
+        'trial' => [
+            'name' => '14 napos próbaidőszak',
+            'monthly_price_huf' => 0,
+            'yearly_price_huf' => 0,
+            'stripe_price_monthly' => null,
+            'stripe_price_yearly' => null,
+            'limits' => [
+                'max_active_projects' => 5,
+                'max_monthly_imports' => 15,
+                'max_members' => 3,
+                'max_organizations_per_owner' => 1,
+                'multi_currency' => true,
+                'custom_templates' => false,
+                'scheduled_executive_digest' => false,
+                'audit_retention_days' => 14,
+            ],
+        ],
+        'starter' => [
+            'name' => 'Starter',
+            'monthly_price_huf' => 19900,
+            'yearly_price_huf' => 199000,
+            'stripe_price_monthly' => env('STRIPE_PRICE_STARTER_MONTHLY'),
+            'stripe_price_yearly' => env('STRIPE_PRICE_STARTER_YEARLY'),
+            'limits' => [
+                'max_active_projects' => 5,
+                'max_monthly_imports' => 15,
+                'max_members' => 2,
+                'max_organizations_per_owner' => 1,
+                'multi_currency' => false,
+                'custom_templates' => false,
+                'scheduled_executive_digest' => false,
+                'audit_retention_days' => 90,
+            ],
+        ],
+        'growth' => [
+            'name' => 'Growth',
+            'monthly_price_huf' => 44900,
+            'yearly_price_huf' => 449000,
+            'stripe_price_monthly' => env('STRIPE_PRICE_GROWTH_MONTHLY'),
+            'stripe_price_yearly' => env('STRIPE_PRICE_GROWTH_YEARLY'),
+            'limits' => [
+                'max_active_projects' => 25,
+                'max_monthly_imports' => 60,
+                'max_members' => 8,
+                'max_organizations_per_owner' => 1,
+                'multi_currency' => true,
+                'custom_templates' => true,
+                'scheduled_executive_digest' => true,
+                'audit_retention_days' => 730,
+            ],
+        ],
+        'scale' => [
+            'name' => 'Scale',
+            'monthly_price_huf' => 89900,
+            'yearly_price_huf' => 899000,
+            'stripe_price_monthly' => env('STRIPE_PRICE_SCALE_MONTHLY'),
+            'stripe_price_yearly' => env('STRIPE_PRICE_SCALE_YEARLY'),
+            'limits' => [
+                'max_active_projects' => null,
+                'max_monthly_imports' => null,
+                'max_members' => null,
+                'max_organizations_per_owner' => 5,
+                'multi_currency' => true,
+                'custom_templates' => true,
+                'scheduled_executive_digest' => true,
+                'audit_retention_days' => null,
+            ],
+        ],
+    ],
+];

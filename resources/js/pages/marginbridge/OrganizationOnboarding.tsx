@@ -4,9 +4,10 @@ import type { FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import type { SupportedLocale } from '@/i18n/types';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
-import type { CurrencyCode, LocaleCode } from '@/types/marginbridge';
+import type { CurrencyCode } from '@/types/marginbridge';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: '/dashboard' },
@@ -18,7 +19,7 @@ export default function OrganizationOnboarding() {
         name: string;
         country_code: string;
         base_currency: CurrencyCode;
-        default_locale: LocaleCode;
+        default_locale: SupportedLocale;
         default_target_margin_percent: string;
     }>({
         name: '',
@@ -151,7 +152,7 @@ export default function OrganizationOnboarding() {
                                         onChange={(e) =>
                                             form.setData(
                                                 'default_locale',
-                                                e.target.value as LocaleCode,
+                                                e.target.value as SupportedLocale,
                                             )
                                         }
                                         className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"

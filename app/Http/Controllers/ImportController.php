@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ImportBatch;
 use App\Models\MappingTemplate;
 use App\Services\CsvImportService;
+use App\Services\PlanLimitsService;
 use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,7 +29,7 @@ class ImportController extends Controller
                 'integer',
                 Rule::exists('mapping_templates', 'id')->where('organization_id', $orgId),
             ],
-            'file' => ['required', 'file', 'mimes:csv,txt', 'max:10240'],
+            'file' => ['required', 'file', 'mimes:csv,txt,xlsx,xls', 'max:10240'],
             'column_map' => ['nullable', 'array'],
         ]);
 
@@ -72,8 +73,15 @@ class ImportController extends Controller
         ImportBatch $batch,
         CsvImportService $csvImportService,
         TenantContext $tenantContext,
+        PlanLimitsService $planLimits,
     ): RedirectResponse {
-        abort_unless((int) $batch->organization_id === (int) $tenantContext->id(), 404);
+        $org = $tenantContext->organization();
+        abort_unless($org !== null && (int) $batch->organization_id === (int) $org->id, 404);
+
+        if (! $planLimits->canCommitImport($org)) {
+            return redirect()->route('billing.index')
+                ->with('status', 'Elérted a havi importkeretedet vagy lejárt a próbaidőszak. Válassz csomagot a folytatáshoz!');
+        }
 
         $skipDuplicates = $request->boolean('skip_duplicates', true);
 

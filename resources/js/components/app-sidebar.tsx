@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import {
     AlertTriangle,
     BarChart3,
+    CreditCard,
     FileUp,
     FolderKanban,
     LayoutGrid,
@@ -51,6 +52,11 @@ export function AppSidebar() {
             title: t.nav.reports,
             href: '/reports',
             icon: BarChart3,
+        },
+        {
+            title: 'Előfizetés',
+            href: '/billing',
+            icon: CreditCard,
         },
         {
             title: t.nav.settings,

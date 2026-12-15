@@ -302,8 +302,8 @@ export default function Dashboard() {
                             </div>
                             <p className="mt-1 text-xs text-muted-foreground">
                                 {totalMissingCostHours > 0
-                                    ? t.dashboard.kpiKnownCostSubIncomplete
-                                    : t.dashboard.kpiKnownCostSubComplete}
+                                    ? t.dashboard.kpiKnownCostIncomplete
+                                    : t.dashboard.kpiKnownCostComplete}
                             </p>
                         </CardContent>
                     </Card>
@@ -387,7 +387,7 @@ export default function Dashboard() {
                         <Card className="h-full transition group-hover:border-destructive/60">
                             <CardHeader className="flex flex-row items-center justify-between pb-2">
                                 <CardTitle className="text-xs font-medium text-muted-foreground">
-                                    {t.dashboard.kpiImportExceptions}
+                                    {t.dashboard.kpiImportErrors}
                                 </CardTitle>
                                 <AlertTriangle className="size-4 text-destructive" />
                             </CardHeader>
@@ -397,7 +397,7 @@ export default function Dashboard() {
                                     {formatNumber(exceptions.length, 0)}
                                 </div>
                                 <p className="mt-1 text-xs text-muted-foreground">
-                                    {t.dashboard.kpiImportExceptionsSub}
+                                    {t.dashboard.kpiImportErrorsSub}
                                 </p>
                             </CardContent>
                         </Card>
@@ -411,11 +411,11 @@ export default function Dashboard() {
                                 <AlertCircle className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" />
                                 <div className="flex-1">
                                     <div className="font-semibold text-amber-800 dark:text-amber-300">
-                                        {t.dashboard.missingRateBadge}
+                                        {t.dashboard.missingCostRateBadge}
                                     </div>
                                     <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">
                                         {formatNumber(totalMissingCostHours, 0)}{' '}
-                                        {t.dashboard.kpiKnownCostSubIncomplete}
+                                        {t.dashboard.kpiKnownCostIncomplete}
                                     </p>
                                 </div>
                                 <Button asChild size="sm" variant="outline">
@@ -453,13 +453,13 @@ export default function Dashboard() {
                         <div>
                             <CardTitle className="text-base">{t.dashboard.tableTitle}</CardTitle>
                             <CardDescription>
-                                {t.dashboard.tableSubtitlePrefix}:{' '}
+                                {t.dashboard.tableDescPrefix}:{' '}
                                 <span className="font-medium text-foreground">
                                     {revenueBase === 'invoiced_net'
                                         ? t.dashboard.invoicedNetOption
                                         : t.dashboard.contractNetOption}
                                 </span>{' '}
-                                – {t.dashboard.tableSubtitleHint}
+                                – {t.dashboard.tableDescSuffix}
                             </CardDescription>
                         </div>
                         <Button asChild size="sm" variant="outline">
@@ -548,7 +548,7 @@ export default function Dashboard() {
                                                             s.unbilledApprovedHours,
                                                             0,
                                                         )}{' '}
-                                                        {t.dashboard.unbilledHoursSuffix}
+                                                        {t.dashboard.unbilledHoursInline}
                                                     </div>
                                                 )}
                                             </td>
@@ -561,7 +561,7 @@ export default function Dashboard() {
                                                 </div>
                                                 {s.hasIncompleteCostData && (
                                                     <span className="text-[11px] text-amber-600 dark:text-amber-400">
-                                                        {t.dashboard.missingRateBadge}
+                                                        {t.dashboard.missingCostRateBadge}
                                                     </span>
                                                 )}
                                             </td>
