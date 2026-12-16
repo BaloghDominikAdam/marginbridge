@@ -8,29 +8,14 @@ use App\Http\Controllers\OrganizationWorkspaceController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\StripeWebhookController;
 use App\Http\Controllers\TeamInvitationController;
-use App\Models\User;
-use Database\Seeders\MarginBridgeDemoSeeder;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
+Route::inertia('/terms', 'marginbridge/LegalTerms')->name('legal.terms');
+Route::inertia('/privacy', 'marginbridge/LegalPrivacy')->name('legal.privacy');
+Route::inertia('/cookies', 'marginbridge/LegalCookies')->name('legal.cookies');
 
 Route::post('/stripe/webhook', [StripeWebhookController::class, 'handleWebhook'])->name('cashier.webhook');
-
-if (app()->environment('local')) {
-    Route::get('/demo-login', function () {
-        $user = User::where('email', 'kovacs.peter@marginbridge-demo.hu')->first();
-
-        if ($user === null) {
-            app(MarginBridgeDemoSeeder::class)->run();
-            $user = User::where('email', 'kovacs.peter@marginbridge-demo.hu')->firstOrFail();
-        }
-
-        Auth::login($user);
-
-        return redirect()->route('dashboard');
-    })->name('demo.login');
-}
 
 Route::middleware(['auth'])->group(function () {
     Route::inertia('onboarding/organization', 'marginbridge/OrganizationOnboarding')->name('organizations.create');
